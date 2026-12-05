@@ -2,263 +2,250 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { Bricolage_Grotesque } from 'next/font/google'
 import {
-  GraduationCap, MessageCircle, Send, ListChecks, LayoutDashboard,
-  Award, Lock, Wallet, Video, CheckCircle, ArrowRight, Play, Sparkles,
-  ChevronDown, Terminal, RefreshCw, ShieldCheck, Smartphone, Settings2,
-  Globe, Wand2
+  MessageCircle, Send, ListChecks, LayoutDashboard, Award, Lock, Wallet,
+  Video, ArrowRight, Play, ChevronDown, Smartphone, Settings2, Globe, Check,
 } from 'lucide-react'
 import Navbar from '@/components/Navbar'
+import Logo from '@/components/Logo'
 import { supabase, getSessionOrRefresh } from '@/lib/supabase'
 import { resolveAccountType } from '@/lib/account'
 
-// TODO: paste your screen-recording link here (YouTube embed URL or hosted .mp4)
+// Headline typeface. Remove this import + the `display` const (and replace
+// `display.className` with '') if you ever want to go back to the site font only.
+const display = Bricolage_Grotesque({ subsets: ['latin'], display: 'swap' })
 
-// e.g. 'https://www.youtube.com/embed/XXXXXXXXXXX'
 // Leave empty to show the "coming soon" placeholder.
 const DEMO_VIDEO_URL: string = 'https://pub-8b17a7f714244d57bcdc9f5ce179caa5.r2.dev/demo/homepage-walkthrough.mp4'
-
-// ─── DATA ───
-const features = [
-  {
-    icon: MessageCircle,
-    title: 'WhatsApp Lesson Delivery',
-    desc: 'Students enroll via a link and get each lesson sent straight to WhatsApp — the app they already check all day. Mark a lesson done and the next one unlocks.',
-    tag: 'WhatsApp',
-  },
-  {
-    icon: Send,
-    title: 'Telegram Lesson Delivery',
-    desc: 'The same simple flow on Telegram — enroll, receive lessons, mark done, move forward. Use whichever platform fits your audience.',
-    tag: 'Telegram',
-  },
-  {
-    icon: ListChecks,
-    title: 'Quizzes, Notes & Assignments',
-    desc: 'Every lesson can carry a quiz, downloadable notes, and an assignment — all unlocked the moment a student marks the lesson complete, on both platforms.',
-    tag: 'Learning',
-  },
-  {
-    icon: LayoutDashboard,
-    title: 'Clean Creator Dashboard',
-    desc: "Upload your course, set your price, and see exactly who's enrolled and how far they've gotten — no clutter, no learning curve.",
-    tag: 'Dashboard',
-  },
-  {
-    icon: Award,
-    title: 'Auto Certificates',
-    desc: 'The moment a student finishes your course, we generate and send their certificate automatically. Zero manual work for you.',
-    tag: 'Certificates',
-  },
-  {
-    icon: Video,
-    title: 'Live Classes, Shared Automatically',
-    desc: "Drop in your Zoom or Google Meet link for a live session and we'll send it straight to every enrolled student on WhatsApp and Telegram.",
-    tag: 'Live Classes',
-  },
-  {
-    icon: Wallet,
-    title: 'Payments, Straight To You',
-    desc: "Connect your own Razorpay, Stripe, or Cashfree account with your API keys. Payments go directly to you — we simply verify each transaction and unlock access automatically.",
-    tag: 'Payments',
-  },
-  {
-    icon: Lock,
-    title: 'Watermarked Videos',
-    desc: "Every video lesson carries the student's email as a watermark — a simple, honest layer of protection.",
-    tag: 'Protection',
-  },
-]
-
-const steps = [
-  { num: '01', title: 'Upload your course', desc: 'Drag in your videos, notes, and assignments. No technical setup required.' },
-    { num: '02', title: 'Set your price', desc: 'Set what students pay. Kurso takes a small share only of what you earn, with nothing to pay upfront. Connect your bank account or UPI ID for direct payouts.' },
-  { num: '03', title: 'Share your link', desc: 'Students enroll and pay on your course page. They are auto-enrolled the moment payment succeeds.' },
-  { num: '04', title: 'Bot delivers lessons', desc: 'Each lesson lands in WhatsApp or Telegram. Mark it done to unlock the quiz, notes, and assignment — then the next lesson.' },
-  { num: '05', title: 'Go live anytime', desc: 'Drop in a Zoom or Google Meet link for a live class — we share it with every enrolled student automatically.' },
-]
-
-const embedSteps = [
-  { icon: Terminal, title: 'Drop in the checkout code block', desc: 'Swap your current enrollment button for our lightweight code snippet — a few lines, no rebuild needed.' },
-  { icon: LayoutDashboard, title: 'Upload lessons & course details', desc: 'Add your videos, notes, assignments and pricing on your Kurso dashboard, same as always.' },
-  { icon: MessageCircle, title: 'Go live on WhatsApp, Telegram, or both', desc: 'Pick however you want lessons delivered — your landing page stays exactly as you built it.' },
-]
-
-
-const embedShowcaseImages = [
-    { src: '/showcase/createCourse.png', alt: 'Create a course' },
-  { src: '/showcase/createLesson.png', alt: 'How to create a lesson' },
-  { src: '/showcase/addLesson.png', alt: 'Course details and lesson upload screen' },
-  { src: '/showcase/embedCode.png', alt: 'Checkout popup on a creator-branded landing page' },
-]
-
-const engagementPoints = [
-  { icon: Smartphone, text: 'No app to install — lessons arrive where students already are' },
-  { icon: MessageCircle, text: 'Bot sends the lesson straight into the WhatsApp or Telegram chat' },
-  { icon: ShieldCheck, text: 'Tapping it opens a secure, watermarked web player' },
-  { icon: Lock, text: 'Links expire after a short window, so a shared link goes dead fast' },
-]
-
-
-const engagementShowcaseImages = [
-  { src: '/showcase/telegramChat.png', alt: 'Telegram chat in our bot' },
-  { src: '/showcase/whatsappChat.png', alt: 'Whatsapp chat in our kurso bot' },
-  { src: '/showcase/videoLesson.png', alt: 'Video lesson preview and AI chatbot' },
-  { src: '/showcase/webLesson.png', alt: 'Lesson delivered via web player' },
-]
-
-// Nothing for the creator to register or configure on the messaging side —
-// Kurso runs one bot infrastructure behind the scenes so creators never touch
-// a WhatsApp Business account, a Meta developer console, or an API key for
-// messaging. This is a real operational choice (a single, carefully managed
-// setup on our end), presented here as the plain benefit it is for a creator.
-const noSetupPoints = [
-  { icon: Settings2, title: 'No WhatsApp Business account', desc: "You don't register anything with Meta — we already have the infrastructure running." },
-  { icon: Lock, title: 'No API keys to manage', desc: 'Nothing to generate, rotate, or keep secret on the messaging side. That part is entirely on us.' },
-  { icon: MessageCircle, title: 'Pick a platform, that\u2019s it', desc: 'WhatsApp, Telegram, or both — choose it in your course settings and delivery is live immediately.' },
-  { icon: RefreshCw, title: 'No ongoing upkeep', desc: 'No renewing tokens, no reconnecting an account. It keeps working while you focus on your course.' },
-]
-
-// The landing-page builder, positioned as genuinely low-decision — a direct
-// answer to how much configuration other course tools ask a creator to do
-// before they can publish anything.
-const builderSteps = [
-  { num: '01', title: 'Pick your sections', desc: 'Turn on what you want — curriculum, testimonials, FAQs, pricing, and more. Leave off what you don\u2019t need.' },
-  { num: '02', title: 'Add your content', desc: 'Course description, what students will learn, testimonials, FAQs — fill in what you already have.' },
-  { num: '03', title: 'Preview as you go', desc: 'Your page updates live while you add details — no separate preview step, no guessing how it\u2019ll look.' },
-]
-
-const faqs = [
-  {
-    q: 'Do my students need to download an app?',
-    a: 'No. Lessons are delivered straight into WhatsApp or Telegram — apps your students already have open. Tapping a lesson link opens it on a secure web page for that lesson only; nothing extra to install or log into.',
-  },
-  {
-    q: 'Do I need to set up a WhatsApp Business account myself?',
-    a: "No. Kurso runs the WhatsApp and Telegram bot infrastructure entirely on our side — you don't need a WhatsApp Business account, a Meta developer account, or any messaging API keys. Just pick a platform in your course settings and delivery is live.",
-  },
-  {
-    q: 'How do payments work — do you hold my money?',
-    a: "You connect your own Razorpay, Stripe, or Cashfree account using your API keys. Payments go directly to your account — we simply verify each transaction on our end and unlock the course automatically once it clears.",
-  },
-  {
-    q: 'Do I need to pay anything to get started?',
-    a: "No. There is no monthly plan and no setup fee. You can build your course, upload lessons, and test the full experience for free. Kurso only takes a share of what students pay you once you start earning.",
-  },
-  {
-    q: 'How does "Pay As You Earn" actually work?',
-    a: "Everyone is on Pay As You Earn. Each month we add up what your students actually paid you for courses and workshops and invoice 5% of it (6.5% beyond 300 paid students, counted separately for courses and for workshops). Ebooks are 4% in months you collect ₹500 or more. You pay by a single one-time payment, not an auto-debit, and if you made nothing there is no commission. If a month was slow, you can ask to waive the commission from your dashboard. WhatsApp message charges are separate and explained below.",
-  },
-  {
-    q: 'I already have a landing page for my course — do I need to switch?',
-    a: 'No. Keep your existing page and just swap in our lightweight enrollment code block for checkout. Upload your lessons and details on the Kurso dashboard, and delivery goes live on WhatsApp, Telegram, or both.',
-  },
-  {
-    q: 'Do I need to buy a domain?',
-    a: "Only if you want one. Hosting your course page natively on Kurso means there's nothing to buy or configure — it's live on a Kurso link immediately. If you already have your own website and domain, keep it and just swap your checkout button for our lightweight code block.",
-  },
-  {
-    q: 'How is my course content protected from piracy?',
-    a: "Every video and PDF is watermarked, and lesson links expire after a short window. Even if a link is shared once, it won't stay usable — so it can't quietly turn into a pirated copy.",
-  },
-  {
-    q: 'How are WhatsApp messages charged?',
-    a: "Meta charges a small fee for each WhatsApp message it delivers. We pass that exact cost on to you on your monthly invoice, at Meta's rate and with no markup, separate from commission. Telegram and email are free. Your billing page shows every message type, its rate, and what you have used so far.",
-  },
-  {
-    q: 'What if my student does not have Telegram installed?',
-    a: "They would need to install it to receive lessons there, same as any Telegram-based delivery. That is why most creators also turn on WhatsApp, since almost every student already has it. Email always works too, so students never miss a confirmation or update.",
-  },
-]
 
 const PAYE_BASE_RATE = 5
 const PAYE_OVERFLOW_RATE = 6.5
 const PAYE_STUDENT_THRESHOLD = 300
 
-const stats = [
-  { num: 'Free', label: 'To build & test' },
-  { num: '2', label: 'Delivery channels' },
-  { num: '₹0', label: 'Upfront, ever' },
-  { num: '5%', label: 'Or pay only when you earn' },
+// ─── DATA ───
+const trustPoints = [
+  { icon: Smartphone, title: 'No app to install', desc: 'Lessons open straight from the chat.' },
+  { icon: Settings2, title: 'No Meta setup', desc: 'We run the WhatsApp and Telegram bots.' },
+  { icon: Wallet, title: 'Paid directly to you', desc: 'Through your own Razorpay, Stripe or Cashfree.' },
+  { icon: Lock, title: 'Protected content', desc: 'Watermarked video and expiring links.' },
 ]
 
-// ─── COMPONENTS ───
-function StatCard({ num, label }: { num: string; label: string }) {
+const steps = [
+  { title: 'Upload your course', desc: 'Add videos, notes, quizzes and assignments from your dashboard.' },
+  { title: 'Set your price', desc: 'Connect your payment account. Students pay you directly.' },
+  { title: 'Share your link', desc: 'Students pay on your course page and are enrolled the moment it clears.' },
+  { title: 'Lessons arrive in chat', desc: 'Each lesson lands in WhatsApp or Telegram. Mark it done to unlock the quiz, notes and next lesson.' },
+]
+
+const studentView = [
+  { src: '/showcase/whatsappChat.png', alt: 'WhatsApp chat in the Kurso bot', caption: 'WhatsApp' },
+  { src: '/showcase/telegramChat.png', alt: 'Telegram chat in the Kurso bot', caption: 'Telegram' },
+  { src: '/showcase/videoLesson.png', alt: 'Video lesson preview and AI chatbot', caption: 'Video lesson' },
+  { src: '/showcase/webLesson.png', alt: 'Lesson delivered via web player', caption: 'Web player' },
+]
+
+const embedShowcaseImages = [
+  { src: '/showcase/createCourse.png', alt: 'Create a course' },
+  { src: '/showcase/createLesson.png', alt: 'How to create a lesson' },
+  { src: '/showcase/addLesson.png', alt: 'Course details and lesson upload screen' },
+  { src: '/showcase/embedCode.png', alt: 'Checkout popup on a creator-branded landing page' },
+]
+
+const embedSteps = [
+  { title: 'Swap in the checkout code', desc: 'Replace your enrollment button with our snippet. A few lines, no rebuild.' },
+  { title: 'Upload lessons and pricing', desc: 'Add your videos, notes and assignments on your Kurso dashboard.' },
+  { title: 'Pick WhatsApp, Telegram or both', desc: 'Your landing page stays exactly as you built it.' },
+]
+
+const builderSteps = [
+  { title: 'Pick your sections', desc: 'Curriculum, testimonials, FAQs, pricing. Turn on only what you need.' },
+  { title: 'Add your content', desc: 'Fill in the description, outcomes, testimonials and FAQs you already have.' },
+  { title: 'Watch it take shape', desc: 'The page updates as you type. No separate preview step.' },
+]
+
+const faqs = [
+  {
+    q: 'Do my students need to download an app?',
+    a: 'No. Lessons arrive in WhatsApp or Telegram. Tapping a lesson link opens a secure web page for that lesson, with nothing to install or log into.',
+  },
+  {
+    q: 'Do I need a WhatsApp Business account?',
+    a: "No. Kurso runs the WhatsApp and Telegram bots for you. You don't need a Meta developer account or any messaging API keys. Pick a platform in your course settings and delivery is live.",
+  },
+  {
+    q: 'Do you hold my money?',
+    a: 'No. You connect your own Razorpay, Stripe or Cashfree account with your API keys. Payments go straight to you. We only verify each transaction and unlock the course once it clears.',
+  },
+  {
+    q: 'Do I need to pay anything to get started?',
+    a: 'No. There is no monthly plan and no setup fee. Build your course, upload lessons and test the full experience for free. Kurso only takes a share of what students pay you once you start earning.',
+  },
+  {
+    q: 'How does Pay As You Earn work?',
+    a: `Each month we add up what students paid you for courses and workshops and invoice ${PAYE_BASE_RATE}% of it (${PAYE_OVERFLOW_RATE}% beyond ${PAYE_STUDENT_THRESHOLD} paid students, counted separately for courses and workshops). Ebooks are 4% in months you collect ₹500 or more. You pay with a single one-time payment, not an auto-debit. If you earned nothing there is no commission, and after a slow month you can ask to waive it from your dashboard.`,
+  },
+  {
+    q: 'I already have a landing page or domain. Do I need to switch?',
+    a: "No. Keep both. Swap your checkout button for our code block and upload your lessons on the Kurso dashboard. If you'd rather host on Kurso, your page is live on a Kurso link with no domain to buy.",
+  },
+  {
+    q: 'How is my content protected from piracy?',
+    a: "Every video and PDF is watermarked, and lesson links expire after a short window. Even if a link is shared once, it won't stay usable.",
+  },
+  {
+    q: 'How are WhatsApp messages charged?',
+    a: "Meta charges a small fee for each WhatsApp message it delivers. We pass on that exact cost on your monthly invoice, at Meta's rate with no markup, separate from commission. Telegram and email are free. Your billing page shows every rate and what you have used.",
+  },
+  {
+    q: "What if a student doesn't have Telegram?",
+    a: "They'd need to install it to get lessons there. That's why most creators also turn on WhatsApp, which almost every student already has. Email always works for confirmations and updates.",
+  },
+]
+
+// Scoped styles (no globals.css changes needed).
+const css = `
+.kh{--o:var(--kurso-primary,#f79514);--o-l:var(--kurso-primary-light,#fbb040)}
+.kh-o-text{color:var(--o)}
+.kh-o-bg{background:var(--o)}
+.kh-o-border{border-color:var(--o)}
+.kh a:focus-visible,.kh button:focus-visible{outline:2px solid var(--o-l);outline-offset:3px;border-radius:8px}
+.kh-pop{opacity:0;animation:khPop .55s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes khPop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.kh-scroll{scrollbar-width:none}
+.kh-scroll::-webkit-scrollbar{display:none}
+@media (prefers-reduced-motion:reduce){.kh-pop{animation:none;opacity:1}}
+`
+
+// ─── SMALL COMPONENTS ───
+function Heading({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className="glass rounded-2xl p-6 text-center glow">
-      <div className="text-4xl font-bold gradient-text mb-1">{num}</div>
-      <div className="text-text-2 text-sm">{label}</div>
+    <h2 className={`${display.className} font-semibold tracking-tight leading-[1.08] text-3xl sm:text-4xl lg:text-5xl ${className}`}>
+      {children}
+    </h2>
+  )
+}
+
+function Screenshot({ src, alt }: { src: string; alt: string }) {
+  return (
+    <div className="aspect-[4/3] overflow-hidden rounded-xl border border-white/10 bg-zinc-900 flex items-center justify-center">
+      {src ? (
+        <img src={src} alt={alt} loading="lazy" className="w-full h-full object-cover" />
+      ) : (
+        <span className="text-zinc-500 text-xs px-3 text-center">{alt}</span>
+      )}
     </div>
   )
 }
 
-function FeatureCard({ icon: Icon, title, desc, tag }: typeof features[0]) {
-  return (
-    <div className="glass rounded-2xl p-6 hover:border-violet-500/40 transition-all duration-300 group hover:glow cursor-default border border-border">
-      <div className="flex items-start justify-between mb-4">
-        <div className="w-10 h-10 violet-gradient rounded-xl flex items-center justify-center group-hover:animate-pulse-glow">
-          <Icon className="w-5 h-5 text-white" />
-        </div>
-        <span className="text-xs font-medium text-violet-400 bg-violet-500/10 border border-violet-500/20 px-2 py-1 rounded-full">
-          {tag}
-        </span>
-      </div>
-      <h3 className="font-semibold text-white mb-2 text-lg">{title}</h3>
-      <p className="text-text-2 text-sm leading-relaxed">{desc}</p>
-    </div>
-  )
+function Dot() {
+  return <span className="kh-o-bg inline-block w-2 h-2 rounded-full" />
 }
 
-function StepCard({ num, title, desc }: typeof steps[0]) {
+function PhoneChat() {
   return (
-    <div className="flex gap-6 group">
-      <div className="flex-shrink-0">
-        <div className="w-12 h-12 violet-gradient rounded-xl flex items-center justify-center font-bold text-white group-hover:animate-pulse-glow transition-all">
-          {num}
-        </div>
-      </div>
-      <div className="pt-2">
-        <h3 className="font-semibold text-white mb-2">{title}</h3>
-        <p className="text-text-2 text-sm leading-relaxed">{desc}</p>
-      </div>
-    </div>
-  )
-}
+    <div className="relative mx-auto w-[min(300px,82vw)]">
+      {/* single warm glow behind the phone */}
+      <div
+        className="absolute -inset-10 -z-10 pointer-events-none"
+        style={{ background: 'radial-gradient(closest-side, rgba(247,149,20,0.22), transparent)' }}
+      />
+      <div className="rounded-[2.6rem] border border-white/15 bg-gradient-to-b from-zinc-700/50 to-zinc-900 p-[9px] shadow-[0_40px_100px_-30px_rgba(0,0,0,0.9)]">
+        <div className="flex h-[500px] flex-col overflow-hidden rounded-[2.1rem] bg-[#0b141a]">
+          {/* header */}
+          <div className="flex items-center gap-3 bg-[#1f2c34] px-4 pb-3 pt-6">
+            <div className="kh-o-bg flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-black">K</div>
+            <div className="leading-tight">
+              <div className="text-[13px] font-medium text-white">Photography Basics</div>
+              <div className="text-[11px] text-zinc-400">Kurso bot</div>
+            </div>
+          </div>
 
-function ImageGrid({ images, cols = 4 }: { images: { src: string; alt: string }[]; cols?: 2 | 4 }) {
-  return (
-    <div className={`grid grid-cols-2 ${cols === 4 ? 'md:grid-cols-4' : 'md:grid-cols-2 max-w-2xl mx-auto'} gap-4`}>
-      {images.map((img, i) => (
-        <div
-          key={i}
-          className="glass rounded-xl border border-border overflow-hidden aspect-[4/3] flex items-center justify-center"
-        >
-          {img.src ? (
-            <img src={img.src} alt={img.alt} className="w-full h-full object-cover" />
-          ) : (
-            <span className="text-text-3 text-xs px-3 text-center">{img.alt}</span>
-          )}
+          {/* messages */}
+          <div className="flex flex-1 flex-col gap-3 p-3">
+            <div className="kh-pop max-w-[88%] self-start rounded-xl rounded-tl-sm bg-[#202c33] p-1.5" style={{ animationDelay: '0.6s' }}>
+              <div className="relative aspect-video overflow-hidden rounded-lg bg-gradient-to-br from-zinc-700 to-zinc-950">
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <span className="kh-o-bg flex h-10 w-10 items-center justify-center rounded-full">
+                    <Play className="h-4 w-4 fill-black text-black" />
+                  </span>
+                </div>
+                <span className="absolute bottom-1.5 right-2 -rotate-3 text-[9px] text-white/50">student@email.com</span>
+              </div>
+              <div className="px-2 pt-2">
+                <p className="text-[13px] font-medium text-white">Lesson 4 is ready</p>
+                <p className="text-[12px] text-zinc-400">Colour grading basics</p>
+              </div>
+              <div className="mt-2 border-t border-white/10 py-2 text-center text-[13px] font-medium text-sky-400">Open lesson</div>
+            </div>
+
+            <div className="kh-pop flex items-center gap-1 self-end rounded-xl rounded-tr-sm bg-[#0f4d41] px-3 py-2 text-[13px] text-white" style={{ animationDelay: '1.9s' }}>
+              Done <Check className="h-3.5 w-3.5 text-sky-300" />
+            </div>
+
+            <div className="kh-pop max-w-[88%] self-start rounded-xl rounded-tl-sm bg-[#202c33] px-3 py-2 text-[13px] leading-snug text-white" style={{ animationDelay: '3s' }}>
+              Quiz and notes are unlocked. Lesson 5 comes next.
+            </div>
+          </div>
+
+          <div className="m-3 mt-0 rounded-full bg-[#1f2c34] px-4 py-2 text-[12px] text-zinc-500">Message</div>
         </div>
-      ))}
+      </div>
+
+      {/* floating proof chips */}
+      <div
+        className="kh-pop absolute -left-8 top-28 hidden items-center gap-2 rounded-xl border border-white/10 bg-zinc-900/90 px-3 py-2 text-xs text-white shadow-xl backdrop-blur sm:flex"
+        style={{ animationDelay: '3.8s' }}
+      >
+        <span className="kh-o-bg flex h-5 w-5 items-center justify-center rounded-full"><Check className="h-3 w-3 text-black" /></span>
+        Payment verified
+      </div>
+      <div
+        className="kh-pop absolute -right-8 bottom-24 hidden items-center gap-2 rounded-xl border border-white/10 bg-zinc-900/90 px-3 py-2 text-xs text-white shadow-xl backdrop-blur sm:flex"
+        style={{ animationDelay: '4.4s' }}
+      >
+        <Award className="kh-o-text h-4 w-4" />
+        Certificate sent
+      </div>
     </div>
   )
 }
 
 function FAQItem({ q, a, isOpen, onToggle }: { q: string; a: string; isOpen: boolean; onToggle: () => void }) {
   return (
-    <div className="glass rounded-2xl border border-border overflow-hidden">
-      <button onClick={onToggle} className="w-full flex items-center justify-between gap-4 p-6 text-left">
-        <span className="font-semibold text-white">{q}</span>
-        <ChevronDown
-          className={`w-5 h-5 text-violet-400 flex-shrink-0 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}
-        />
+    <div className="border-b border-white/10">
+      <button
+        onClick={onToggle}
+        aria-expanded={isOpen}
+        className="flex w-full items-center justify-between gap-4 py-5 text-left"
+      >
+        <span className="font-medium text-white">{q}</span>
+        <ChevronDown className={`kh-o-text h-5 w-5 flex-shrink-0 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
-      {isOpen && (
-        <div className="px-6 pb-6">
-          <p className="text-text-2 text-sm leading-relaxed">{a}</p>
+      <div className={`grid transition-[grid-template-rows] duration-300 ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+        <div className="overflow-hidden">
+          <p className="pb-5 pr-8 text-sm leading-relaxed text-zinc-400">{a}</p>
         </div>
-      )}
+      </div>
     </div>
+  )
+}
+
+function NumberedSteps({ items }: { items: { title: string; desc: string }[] }) {
+  return (
+    <ol className="flex flex-col gap-6">
+      {items.map((s, i) => (
+        <li key={i} className="flex gap-4">
+          <span className="kh-o-border flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border text-sm font-semibold text-white">
+            {i + 1}
+          </span>
+          <div className="pt-0.5">
+            <h4 className="font-medium text-white">{s.title}</h4>
+            <p className="mt-1 text-sm leading-relaxed text-zinc-400">{s.desc}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -266,7 +253,8 @@ function FAQItem({ q, a, isOpen, onToggle }: { q: string; a: string; isOpen: boo
 export default function HomePage() {
   const router = useRouter()
   const [user, setUser] = useState<any>(null)
-  const [openFaq, setOpenFaq] = useState<number | null>(null)
+  const [openFaq, setOpenFaq] = useState<number | null>(0)
+  const [tab, setTab] = useState<'embed' | 'builder'>('embed')
 
   useEffect(() => {
     async function checkUser(sessionUser: any | null) {
@@ -279,7 +267,7 @@ export default function HomePage() {
       }
     }
 
-        getSessionOrRefresh().then(({ session }) => {
+    getSessionOrRefresh().then(({ session }) => {
       checkUser(session?.user ?? null)
     })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
@@ -288,517 +276,421 @@ export default function HomePage() {
     return () => subscription.unsubscribe()
   }, [router])
 
+  const ctaHref = user ? '/dashboard' : '/login?role=creator'
+  const ctaLabel = user ? 'Go to Dashboard' : 'Start Free'
+
   return (
-    <div className="min-h-screen bg-black grid-bg">
+    <div className="kh min-h-screen overflow-x-hidden bg-black text-white">
+      <style>{css}</style>
       <Navbar />
 
       {/* ── HERO ── */}
-      <section className="pt-32 pb-24 px-6 relative overflow-hidden">
-        {/* Glow orbs */}
-        <div className="absolute top-20 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-violet-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-40 left-1/4 w-[300px] h-[300px] bg-violet-500/5 rounded-full blur-3xl pointer-events-none" />
+      <section className="relative px-5 pb-20 pt-28 sm:px-6 sm:pb-28 sm:pt-36">
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage: 'radial-gradient(rgba(255,255,255,0.09) 1px, transparent 1px)',
+            backgroundSize: '26px 26px',
+            WebkitMaskImage: 'radial-gradient(ellipse at 75% 40%, #000 10%, transparent 65%)',
+            maskImage: 'radial-gradient(ellipse at 75% 40%, #000 10%, transparent 65%)',
+          }}
+        />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-16 lg:grid-cols-[1.1fr_0.9fr] lg:gap-10">
+          <div className="text-center lg:text-left">
+            <h1 className={`${display.className} text-[2.4rem] font-semibold leading-[1.05] tracking-tight sm:text-5xl lg:text-[3.7rem]`}>
+              Deliver your course on WhatsApp and Telegram.
+              <span className="mt-2 block text-zinc-500">Protected from piracy.</span>
+            </h1>
 
-        <div className="max-w-5xl mx-auto text-center relative z-10">
-          <div className="inline-flex items-center gap-2 glass border border-violet-500/20 rounded-full px-4 py-2 mb-8">
-            <div className="w-2 h-2 bg-violet-400 rounded-full animate-pulse" />
-            <span className="text-sm text-text-2">Free to build & test · No card required</span>
+            <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-zinc-300 lg:mx-0">
+              Every lesson, quiz, assignment and certificate arrives in the chat your students already check. No app to install.
+            </p>
+
+            <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
+              <Link
+                href={ctaHref}
+                className="kh-o-bg group inline-flex items-center justify-center gap-2 rounded-xl px-8 py-4 text-base font-semibold text-black transition-opacity hover:opacity-90"
+              >
+                {ctaLabel}
+                <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+              </Link>
+              <a
+                href="#demo"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 px-8 py-4 text-base font-semibold text-white transition-colors hover:bg-white/5"
+              >
+                <Play className="kh-o-text h-4 w-4" />
+                Watch demo
+              </a>
+            </div>
+
+            <ul className="mt-8 flex flex-col items-center gap-x-6 gap-y-2 text-sm text-zinc-400 sm:flex-row sm:flex-wrap sm:justify-center lg:justify-start">
+              {['Free to build and test', 'No card required', 'Payments go straight to you'].map((t) => (
+                <li key={t} className="flex items-center gap-2">
+                  <Check className="kh-o-text h-4 w-4" />
+                  {t}
+                </li>
+              ))}
+            </ul>
           </div>
 
-          <h1 className="text-4xl md:text-5xl font-bold leading-tight mb-6">
-            Your Course, Delivered on{' '}
-            <span className="gradient-text">WhatsApp</span>
-            {' '}&{' '}
-            <span className="gradient-text">Telegram </span>
-            With Piracy Protection
-          </h1>
-
-          <p className="text-text-2 text-xl max-w-2xl mx-auto mb-10 leading-relaxed font-light">
-            Kurso sends each lesson link straight into your students' WhatsApp or Telegram chat — quizzes, notes,
-            assignments and certificates included. No app to download, no dashboard to learn. Just
-            the chats they already check.
-          </p>
-
-          <div className="flex flex-col sm:flex-row gap-4 justify-center mb-16">
-            <Link
-              href={user ? '/dashboard' : '/login?role=creator'}
-              className="violet-gradient px-8 py-4 rounded-xl text-white font-semibold text-lg hover:opacity-90 transition-all glow-strong flex items-center justify-center gap-2 group"
-            >
-              {user ? 'Go to Dashboard' : 'Start Free'}
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-            </Link>
-            <a
-              href="#demo"
-              className="glass border border-border px-8 py-4 rounded-xl text-white font-semibold text-lg hover:border-violet-500/40 transition-all flex items-center justify-center gap-2"
-            >
-              <Play className="w-5 h-5 text-violet-400" />
-              Watch Demo
-            </a>
-          </div>
-
-          {/* Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-3xl mx-auto">
-            {stats.map((s, i) => <StatCard key={i} {...s} />)}
-          </div>
+          <PhoneChat />
         </div>
       </section>
 
-      {/* ── DEMO VIDEO ── */}
-      <section id="demo" className="py-16 px-6">
-        <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-10">
-            <h2 className="text-3xl md:text-4xl font-bold mb-3">
-              See <span className="gradient-text">Kurso</span> in action
-            </h2>
-            <p className="text-text-2 font-light">A quick look at how a lesson goes from your dashboard to a student's chat.</p>
-          </div>
+      {/* ── TRUST STRIP ── */}
+      <section className="border-y border-white/10 bg-white/[0.02] px-5 sm:px-6">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 divide-y divide-white/10 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+          {trustPoints.map((p, i) => (
+            <div key={i} className={`flex items-start gap-4 py-6 sm:pr-6 lg:px-6 ${i === 0 ? 'lg:pl-0' : ''}`}>
+              <p.icon className="kh-o-text mt-0.5 h-5 w-5 flex-shrink-0" />
+              <div>
+                <div className="font-medium text-white">{p.title}</div>
+                <div className="mt-0.5 text-sm text-zinc-400">{p.desc}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
-                    <div className="glass rounded-2xl border border-border overflow-hidden glow">
-            {DEMO_VIDEO_URL ? (
-              DEMO_VIDEO_URL.endsWith('.mp4') ? (
-                                <video
-                  src={DEMO_VIDEO_URL}
-                  poster="/demo-poster.png"
-                  controls
-                  playsInline
-                  preload="metadata"
-                  className="w-full aspect-video bg-black"
-                />
-              ) : (
-                <div className="relative w-full" style={{ paddingTop: '56.25%' }}>
-                  <iframe
+      {/* ── DEMO ── */}
+      <section id="demo" className="px-5 py-20 sm:px-6 sm:py-28">
+        <div className="mx-auto max-w-5xl">
+          <div className="mb-10 text-center">
+            <Heading>See a lesson go from your dashboard to a student&apos;s chat</Heading>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-zinc-950 p-1.5 shadow-[0_30px_120px_-40px_rgba(247,149,20,0.4)] sm:p-2">
+            <div className="overflow-hidden rounded-xl">
+              {DEMO_VIDEO_URL ? (
+                DEMO_VIDEO_URL.endsWith('.mp4') ? (
+                  <video
                     src={DEMO_VIDEO_URL}
-                    className="absolute inset-0 w-full h-full"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
+                    poster="/demo-poster.png"
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className="aspect-video w-full bg-black"
                   />
-                </div>
-              )
-            ) : (
-              <div className="aspect-video flex flex-col items-center justify-center gap-4" style={{ background: 'rgba(255,255,255,0.02)' }}>
-                <div className="w-16 h-16 violet-gradient rounded-2xl flex items-center justify-center animate-pulse-glow">
-                  <Play className="w-8 h-8 text-white" />
-                </div>
-                <div className="text-center">
-                  <p className="text-white font-semibold mb-1">Demo video coming soon</p>
-                  <p className="text-text-2 text-sm">We're recording a walkthrough — check back shortly.</p>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* ── FEATURES ── */}
-      <section id="features" className="py-24 px-6">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-16">
-            <div className="inline-flex items-center gap-2 glass border border-violet-500/20 rounded-full px-4 py-2 mb-4">
-              <Sparkles className="w-3 h-3 text-violet-400" />
-              <span className="text-sm text-text-2">What you actually get</span>
-            </div>
-            <h2 className="text-4xl md:text-5xl font-bold mb-4">
-              Built around{' '}
-              <span className="gradient-text">excellent user experience.</span>
-            </h2>
-            <p className="text-text-2 text-lg max-w-xl mx-auto font-light">
-              No padded feature list — just what's live today, built for how your students already use their phones.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {features.map((f, i) => <FeatureCard key={i} {...f} />)}
-          </div>
-        </div>
-      </section>
-
-      {/* ── HOW IT WORKS / GETTING STARTED ── */}
-      <section id="how-it-works" className="py-24 px-6 border-y border-border">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
-            <div>
-              <div className="inline-flex items-center gap-2 glass border border-violet-500/20 rounded-full px-4 py-2 mb-6">
-                <span className="text-sm text-text-2">Getting started is simple</span>
-              </div>
-              <h2 className="text-4xl md:text-5xl font-bold mb-4">
-                Five steps. <span className="gradient-text">That's it.</span>
-              </h2>
-              <p className="text-text-2 mb-10 font-light leading-relaxed">
-                No technical knowledge required — if you can drag and drop a file, you can run Kurso.
-              </p>
-              <div className="flex flex-col gap-8">
-                {steps.map((s, i) => <StepCard key={i} {...s} />)}
-              </div>
-            </div>
-
-            {/* Visual */}
-            <div className="relative">
-              <div className="glass rounded-2xl p-8 glow animate-float" style={{ border: '1px solid rgba(var(--kurso-primary-rgb), 0.2)' }}>
-                {/* Header */}
-                <div className="flex items-center justify-between mb-8">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 violet-gradient rounded-lg flex items-center justify-center">
-                      <GraduationCap className="w-4 h-4 text-white" />
-                    </div>
-                    <span className="text-white font-semibold text-base">Kurso Dashboard</span>
+                ) : (
+                  <div className="relative w-full" style={{ paddingTop: '56.25%' }}>
+                    <iframe
+                      src={DEMO_VIDEO_URL}
+                      className="absolute inset-0 h-full w-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
                   </div>
-                  <div className="flex gap-2">
-                    <div className="w-3 h-3 rounded-full bg-red-500/80" />
-                    <div className="w-3 h-3 rounded-full bg-yellow-500/80" />
-                    <div className="w-3 h-3 rounded-full bg-green-500/80" />
-                  </div>
-                </div>
-
-                {/* Stats row */}
-                <div className="grid grid-cols-3 gap-4 mb-6">
-                  {[
-                    { label: 'Students', val: '86' },
-                    { label: 'Completion', val: '61%' },
-                    { label: 'Certificates', val: '12' },
-                  ].map((s, i) => (
-                    <div key={i} className="rounded-xl p-4 text-center" style={{ background: 'rgba(255,255,255,0.05)' }}>
-                      <div className="text-3xl font-bold gradient-text mb-1">{s.val}</div>
-                      <div className="text-sm" style={{ color: '#a1a1aa' }}>{s.label}</div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Live class card */}
-                <div className="rounded-xl p-4 mb-4" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <div className="text-xs font-semibold mb-3 tracking-widest uppercase" style={{ color: '#52525b' }}>
-                    🎥 Upcoming Live Class
-                  </div>
-                  <div className="flex items-center justify-between py-1">
-                    <span className="text-sm" style={{ color: '#e4e4e7' }}>Doubt Clearing Session</span>
-                    <span className="text-sm font-medium" style={{ color: 'var(--kurso-primary-light)' }}>Today, 7:00 PM</span>
-                  </div>
-                  <div className="text-xs mt-2" style={{ color: '#52525b' }}>
-                    Link shared with 86 students on WhatsApp & Telegram
-                  </div>
-                </div>
-
-                {/* Activity */}
-                <div className="rounded-xl p-4" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <div className="text-xs font-semibold mb-3 tracking-widest uppercase" style={{ color: '#52525b' }}>
-                    Recent Activity
-                  </div>
-                  {[
-                    'Riya completed Lesson 4',
-                    'Arjun enrolled in SEO Basics',
-                    'Certificate sent to Priya',
-                  ].map((a, i) => (
-                    <div key={i} className="flex items-center gap-3 py-2" style={{ borderBottom: i < 2 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
-                      <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: 'var(--kurso-primary-light)' }} />
-                      <span className="text-sm" style={{ color: '#e4e4e7' }}>{a}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Floating badge */}
-              <div className="absolute -bottom-5 -right-5 rounded-xl px-5 py-3 glow" style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(var(--kurso-primary-rgb), 0.3)', backdropFilter: 'blur(12px)' }}>
-                <div className="text-xs mb-1" style={{ color: '#a1a1aa' }}>This month</div>
-                <div className="text-xl font-bold gradient-text">7 certificates issued</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── NOTHING TO REGISTER ── */}
-      <section className="py-24 px-6 border-b border-border">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-12">
-            <div className="inline-flex items-center gap-2 glass border border-violet-500/20 rounded-full px-4 py-2 mb-4">
-              <Settings2 className="w-3 h-3 text-violet-400" />
-              <span className="text-sm text-text-2">The messaging side is entirely on us</span>
-            </div>
-            <h2 className="text-4xl md:text-5xl font-bold mb-4">
-              Nothing to register. <span className="gradient-text">Nothing to configure.</span>
-            </h2>
-            <p className="text-text-2 text-lg max-w-2xl mx-auto font-light leading-relaxed">
-              You don't need a WhatsApp Business account, a Meta developer console, or any messaging
-              API keys. Kurso already runs that infrastructure — you just pick a platform in your
-              course settings, and delivery is live.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            {noSetupPoints.map((p, i) => (
-              <div key={i} className="glass rounded-2xl p-5 border border-border text-center">
-                <div className="w-10 h-10 violet-gradient rounded-xl flex items-center justify-center mx-auto mb-3">
-                  <p.icon className="w-5 h-5 text-white" />
-                </div>
-                <h3 className="font-semibold text-white mb-1.5 text-sm">{p.title}</h3>
-                <p className="text-text-2 text-xs leading-relaxed">{p.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── BRING YOUR OWN LANDING PAGE ── */}
-      <section id="embed" className="py-24 px-6 border-b border-border">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-14">
-            <div className="inline-flex items-center gap-2 glass border border-violet-500/20 rounded-full px-4 py-2 mb-4">
-              <Terminal className="w-3 h-3 text-violet-400" />
-              <span className="text-sm text-text-2">Already have a landing page?</span>
-            </div>
-            <h2 className="text-4xl md:text-5xl font-bold mb-4">
-              Keep your page. <span className="gradient-text">Just plug in checkout.</span>
-            </h2>
-            <p className="text-text-2 text-lg max-w-2xl mx-auto font-light leading-relaxed">
-              Don't rebuild what already works. Swap in our enrollment code block, upload your lessons
-              and course details, and your course goes live — delivered on WhatsApp, Telegram, or both,
-              whichever your students actually use. Already have your own domain? Keep it exactly as
-              it is — nothing about your website changes except the checkout button.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-14">
-            {embedSteps.map((s, i) => (
-              <div key={i} className="glass rounded-2xl p-6 border border-border">
-                <div className="w-10 h-10 violet-gradient rounded-xl flex items-center justify-center mb-4">
-                  <s.icon className="w-5 h-5 text-white" />
-                </div>
-                <h3 className="font-semibold text-white mb-2">{s.title}</h3>
-                <p className="text-text-2 text-sm leading-relaxed">{s.desc}</p>
-              </div>
-            ))}
-          </div>
-
-          <ImageGrid images={embedShowcaseImages} cols={4} />
-        </div>
-      </section>
-
-      {/* ── BUILD NATIVELY ON KURSO ── */}
-      <section className="py-24 px-6 border-b border-border">
-        <div className="max-w-5xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
-            <div>
-              <div className="inline-flex items-center gap-2 glass border border-violet-500/20 rounded-full px-4 py-2 mb-6">
-                <Wand2 className="w-3 h-3 text-violet-400" />
-                <span className="text-sm text-text-2">No landing page yet?</span>
-              </div>
-              <h2 className="text-4xl md:text-5xl font-bold mb-4">
-                Fewer decisions.<br /><span className="gradient-text">Just add your content.</span>
-              </h2>
-              <p className="text-text-2 mb-8 font-light leading-relaxed">
-                Building a course page on Kurso doesn't mean learning a design tool or working through
-                a long settings menu first. Pick your sections, fill in what you already have, and
-                watch your page take shape as you go.
-              </p>
-              <div className="flex flex-col gap-8 mb-10">
-                {builderSteps.map((s, i) => <StepCard key={i} {...s} />)}
-              </div>
-              <div className="flex items-start gap-3 glass rounded-xl p-4 border border-border">
-                <Globe className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: 'var(--kurso-primary-light)' }} />
-                <p className="text-text-2 text-sm leading-relaxed">
-                  No domain to buy or configure — your page is live on a Kurso link the moment you're
-                  ready, with your own domain always an option later if you want one.
-                </p>
-              </div>
-            </div>
-
-            {/* Visual: a lightweight "live preview" mock */}
-            <div className="relative">
-              <div className="glass rounded-2xl p-6 glow animate-float" style={{ border: '1px solid rgba(var(--kurso-primary-rgb), 0.2)' }}>
-                <div className="flex items-center gap-2 mb-5">
-                  <div className="w-3 h-3 rounded-full bg-red-500/80" />
-                  <div className="w-3 h-3 rounded-full bg-yellow-500/80" />
-                  <div className="w-3 h-3 rounded-full bg-green-500/80" />
-                  <span className="text-xs ml-2" style={{ color: '#52525b' }}>Live preview</span>
-                </div>
-                <div className="rounded-xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <div className="h-24 flex items-center justify-center violet-gradient">
-                    <span className="text-white font-semibold text-sm">Your Course Name</span>
-                  </div>
-                  <div className="p-4 flex flex-col gap-2.5">
-                    {['Course description', 'What students will learn', 'Testimonials', 'FAQs'].map((row, i) => (
-                      <div key={i} className="flex items-center gap-2.5 rounded-lg px-3 py-2" style={{ background: 'rgba(255,255,255,0.04)' }}>
-                        <CheckCircle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--kurso-primary-light)' }} />
-                        <span className="text-xs" style={{ color: '#e4e4e7' }}>{row}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <div className="absolute -bottom-5 -left-5 rounded-xl px-5 py-3 glow" style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(var(--kurso-primary-rgb), 0.3)', backdropFilter: 'blur(12px)' }}>
-                <div className="text-xs mb-1" style={{ color: '#a1a1aa' }}>Updates as you type</div>
-                <div className="text-sm font-bold gradient-text">No separate preview step</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── NO APPS TO DOWNLOAD ── */}
-      <section className="py-24 px-6 border-b border-border">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-12">
-            <div className="inline-flex items-center gap-2 glass border border-violet-500/20 rounded-full px-4 py-2 mb-4">
-              <Smartphone className="w-3 h-3 text-violet-400" />
-              <span className="text-sm text-text-2">Zero app-download friction</span>
-            </div>
-            <h2 className="text-4xl md:text-5xl font-bold mb-4">
-              No apps to download. <span className="gradient-text">Just the chats they already open.</span>
-            </h2>
-            <p className="text-text-2 text-lg max-w-2xl mx-auto font-light leading-relaxed">
-              WhatsApp and Telegram are already open on your students' phones all day — that's where they
-              stay engaged, so that's where we meet them. The moment a lesson is ready, our bot sends the
-              link straight into the chat. They tap it, it opens on a secure Kurso web player — video,
-              notes, quiz, everything — then they head right back to the conversation they were already in.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-12">
-            {engagementPoints.map((p, i) => (
-              <div key={i} className="glass rounded-2xl p-5 border border-border text-center">
-                <div className="w-10 h-10 violet-gradient rounded-xl flex items-center justify-center mx-auto mb-3">
-                  <p.icon className="w-5 h-5 text-white" />
-                </div>
-                <p className="text-text-2 text-sm leading-relaxed">{p.text}</p>
-              </div>
-            ))}
-          </div>
-
-                    <ImageGrid images={engagementShowcaseImages} cols={4} />
-        </div>
-      </section>
-
-      {/* ── PRICING ── */}
-      <section id="pricing" className="py-24 px-6">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-10">
-            <h2 className="text-4xl md:text-5xl font-bold mb-4">
-              Simple <span className="gradient-text">pricing</span>
-            </h2>
-            <p className="text-text-2 font-light max-w-xl mx-auto">
-              No monthly plan and nothing to pay upfront. Build and test for free, and pay only a small share of what you earn.
-            </p>
-          </div>
-
-          <div className="rounded-2xl p-8 md:p-10 relative overflow-hidden"
-            style={{ border: '1px solid rgba(247,149,20,0.35)', background: 'rgba(247,149,20,0.04)' }}>
-            <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(circle at top left, rgba(247,149,20,0.12), transparent 60%)' }} />
-            <div className="relative z-10">
-              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 mb-8">
-                <div>
-                  <span className="inline-block text-xs font-bold px-3 py-1 rounded-full mb-3"
-                    style={{ background: 'var(--kurso-primary)', color: '#fff' }}>
-                    PAY AS YOU EARN
+                )
+              ) : (
+                <div className="flex aspect-video flex-col items-center justify-center gap-4 bg-white/[0.02]">
+                  <span className="kh-o-bg flex h-14 w-14 items-center justify-center rounded-full">
+                    <Play className="h-6 w-6 fill-black text-black" />
                   </span>
-                  <h3 className="text-2xl md:text-3xl font-bold text-white mb-2">One plan for everyone</h3>
-                  <p className="text-text-2 max-w-lg">
-                    We only get paid when you do. A small cut of what students pay you, and nothing in a month with no sales.
-                  </p>
+                  <p className="text-sm text-zinc-400">Demo video coming soon</p>
                 </div>
-                <div className="text-center flex-shrink-0">
-                  <div className="text-5xl font-bold" style={{ color: 'var(--kurso-primary)' }}>{PAYE_BASE_RATE}%</div>
-                  <div className="text-text-2 text-sm mt-1">on courses and workshops</div>
-                </div>
-              </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
 
-              <div className="glass rounded-xl overflow-hidden mb-6">
-                <div className="grid grid-cols-2 text-sm font-semibold text-text-2 px-4 py-2" style={{ borderBottom: '1px solid var(--border)' }}>
-                  <span>What you sell</span>
-                  <span className="text-right">What we take</span>
-                </div>
-                <div className="grid grid-cols-2 text-sm px-4 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
-                  <span className="text-white">Courses and workshops, up to {PAYE_STUDENT_THRESHOLD} paid students</span>
-                  <span className="text-right font-semibold" style={{ color: 'var(--kurso-primary)' }}>{PAYE_BASE_RATE}%</span>
-                </div>
-                <div className="grid grid-cols-2 text-sm px-4 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
-                  <span className="text-white">Beyond {PAYE_STUDENT_THRESHOLD} paid students</span>
-                  <span className="text-right font-semibold" style={{ color: 'var(--kurso-primary)' }}>{PAYE_OVERFLOW_RATE}%</span>
-                </div>
-                <div className="grid grid-cols-2 text-sm px-4 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
-                  <span className="text-white">Ebooks, in months you collect ₹500 or more</span>
-                  <span className="text-right font-semibold" style={{ color: 'var(--kurso-primary)' }}>4%</span>
-                </div>
-                <div className="grid grid-cols-2 text-sm px-4 py-3">
-                  <span className="text-white">Telegram and email delivery</span>
-                  <span className="text-right font-semibold" style={{ color: 'var(--kurso-primary)' }}>Free</span>
-                </div>
-              </div>
+      {/* ── FEATURES (bento) ── */}
+      <section id="features" className="px-5 py-20 sm:px-6 sm:py-28">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-12 max-w-2xl">
+            <Heading>Everything a course needs, built for the phone in your student&apos;s hand.</Heading>
+          </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-                {[
-                  { title: '₹0 upfront', desc: 'No monthly plan and no setup fee. Build and test everything for free.' },
-                  { title: 'Only when you earn', desc: 'We invoice once a month, on what students actually paid you after coupons and refunds.' },
-                  { title: 'A slow month happens', desc: 'Ask to waive the commission from your dashboard. Your course stays live either way.' },
-                ].map((item, i) => (
-                  <div key={i} className="glass rounded-xl p-4">
-                    <div className="flex items-center gap-2 mb-1.5">
-                      <CheckCircle className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--kurso-primary)' }} />
-                      <span className="text-white font-medium text-sm">{item.title}</span>
-                    </div>
-                    <p className="text-text-2 text-sm leading-relaxed">{item.desc}</p>
-                  </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {/* A — delivery */}
+            <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[rgba(247,149,20,0.14)] to-white/[0.02] p-7 sm:col-span-2">
+              <div className="mb-5 flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/40 px-3 py-1.5 text-sm text-white">
+                  <MessageCircle className="kh-o-text h-4 w-4" /> WhatsApp
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/40 px-3 py-1.5 text-sm text-white">
+                  <Send className="kh-o-text h-4 w-4" /> Telegram
+                </span>
+              </div>
+              <h3 className={`${display.className} text-2xl font-semibold sm:text-3xl`}>Lessons delivered in chat</h3>
+              <p className="mt-3 max-w-lg leading-relaxed text-zinc-300">
+                Students enroll from a link and get each lesson in WhatsApp or Telegram. Use one platform or both. Telegram and email delivery are free.
+              </p>
+            </div>
+
+            {/* B */}
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+              <ListChecks className="kh-o-text mb-4 h-6 w-6" />
+              <h3 className="text-lg font-semibold">Quizzes, notes and assignments</h3>
+              <p className="mt-2 text-sm leading-relaxed text-zinc-400">They unlock automatically when a student marks a lesson done.</p>
+            </div>
+
+            {/* C */}
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+              <Award className="kh-o-text mb-4 h-6 w-6" />
+              <h3 className="text-lg font-semibold">Automatic certificates</h3>
+              <p className="mt-2 text-sm leading-relaxed text-zinc-400">Generated and sent the moment a student finishes your course.</p>
+            </div>
+
+            {/* D */}
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+              <Video className="kh-o-text mb-4 h-6 w-6" />
+              <h3 className="text-lg font-semibold">Live classes, shared for you</h3>
+              <p className="mt-2 text-sm leading-relaxed text-zinc-400">Paste a Zoom or Google Meet link and we send it to every enrolled student.</p>
+            </div>
+
+            {/* E */}
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+              <LayoutDashboard className="kh-o-text mb-4 h-6 w-6" />
+              <h3 className="text-lg font-semibold">A dashboard that stays simple</h3>
+              <p className="mt-2 text-sm leading-relaxed text-zinc-400">Upload your course, set a price, and see who is enrolled and how far they have got.</p>
+            </div>
+
+            {/* F — payments */}
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+              <Wallet className="kh-o-text mb-4 h-6 w-6" />
+              <h3 className="text-lg font-semibold">Payments go straight to you</h3>
+              <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+                We only verify each payment and unlock access. We never hold your money.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {['Razorpay', 'Stripe', 'Cashfree'].map((n) => (
+                  <span key={n} className="rounded-md border border-white/10 bg-black/40 px-2.5 py-1 text-xs text-zinc-300">{n}</span>
                 ))}
               </div>
+            </div>
 
-              <div className="rounded-xl p-4 mb-8" style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.12)' }}>
-                <p className="text-sm text-text-2 leading-relaxed">
-                  <span className="text-white font-semibold">WhatsApp messages are charged separately.</span>{' '}
-                  Meta bills for each WhatsApp message it delivers, and we pass that cost on at Meta&apos;s rate. It is not part of the percentages above.{' '}
-                  <a href="https://developers.facebook.com/docs/whatsapp/pricing" target="_blank" rel="noopener noreferrer" className="underline" style={{ color: 'var(--kurso-primary)' }}>
-                    See Meta&apos;s pricing
-                  </a>
+            {/* G — protection */}
+            <div className="grid items-center gap-6 rounded-3xl border border-white/10 bg-white/[0.03] p-7 sm:col-span-2 md:grid-cols-[1fr_0.8fr]">
+              <div>
+                <Lock className="kh-o-text mb-4 h-6 w-6" />
+                <h3 className={`${display.className} text-2xl font-semibold`}>Watermarked video, expiring links</h3>
+                <p className="mt-3 leading-relaxed text-zinc-400">
+                  Every video and PDF carries the student&apos;s email, and lesson links expire quickly. A shared link goes dead before it can become a pirated copy.
                 </p>
               </div>
-
-              <div className="flex flex-col sm:flex-row items-center gap-4">
-                <Link
-                  href="/login"
-                  className="w-full sm:w-auto px-8 py-3.5 rounded-xl text-white font-semibold text-center hover:opacity-90 transition-all glow flex items-center justify-center gap-2"
-                  style={{ background: 'var(--kurso-primary)' }}
-                >
-                  Get Started Free
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-                <span className="text-text-2 text-sm">No card needed. Full details, rates and your usage are on your billing page.</span>
+              <div className="relative aspect-video overflow-hidden rounded-xl border border-white/10 bg-gradient-to-br from-zinc-800 to-zinc-950">
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <span className="kh-o-bg flex h-11 w-11 items-center justify-center rounded-full">
+                    <Play className="h-4 w-4 fill-black text-black" />
+                  </span>
+                </div>
+                <span className="absolute left-4 top-3 -rotate-6 text-[11px] text-white/25">student@email.com</span>
+                <span className="absolute right-4 top-1/2 -rotate-6 text-[11px] text-white/25">student@email.com</span>
+                <span className="absolute bottom-3 left-8 -rotate-6 text-[11px] text-white/25">student@email.com</span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── CTA ── */}
-      <section className="py-24 px-6">
-        <div className="max-w-3xl mx-auto text-center">
-          <div className="glass rounded-3xl border border-violet-500/20 p-12 glow-strong relative overflow-hidden">
-            <div className="absolute inset-0 bg-violet-500/5 rounded-3xl" />
-            <div className="relative z-10">
-              <h2 className="text-4xl md:text-5xl font-bold mb-4">
-                Ready to bring your course<br />
-                <span className="gradient-text">to WhatsApp & Telegram?</span>
-              </h2>
-              <p className="text-text-2 mb-8 font-light text-lg">
-                Setup takes less than a day. Build and test your entire course for free — pay only
-                when you're ready to go live.
-              </p>
-              <Link
-                href={user ? '/dashboard' : '/login?role=creator'}
-                className="violet-gradient px-10 py-4 rounded-xl text-white font-semibold text-lg hover:opacity-90 transition-all glow-strong inline-flex items-center gap-2 group"
+      {/* ── HOW IT WORKS ── */}
+      <section id="how-it-works" className="border-t border-white/10 px-5 py-20 sm:px-6 sm:py-28">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-14 max-w-2xl">
+            <Heading>Live in four steps. No technical setup.</Heading>
+          </div>
+
+          <ol className="grid gap-10 md:grid-cols-4 md:gap-8">
+            {steps.map((s, i) => (
+              <li
+                key={i}
+                className="relative border-l border-white/15 pl-7 md:border-l-0 md:border-t md:pl-0 md:pt-7"
               >
-                {user ? 'Go to Dashboard' : 'Start Free'}
-                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-              </Link>
+                <span className="kh-o-bg absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full md:-top-[5px] md:left-0" />
+                <div className="kh-o-text text-sm font-semibold">Step {i + 1}</div>
+                <h3 className="mt-2 text-lg font-semibold">{s.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-zinc-400">{s.desc}</p>
+              </li>
+            ))}
+          </ol>
+
+          <div className="mt-20">
+            <h3 className={`${display.className} mb-6 text-xl font-semibold sm:text-2xl`}>What your students see</h3>
+            <div className="kh-scroll -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0">
+              {studentView.map((img, i) => (
+                <figure key={i} className="min-w-[72%] flex-shrink-0 snap-center sm:min-w-[46%] md:min-w-0">
+                  <Screenshot src={img.src} alt={img.alt} />
+                  <figcaption className="mt-2 text-sm text-zinc-500">{img.caption}</figcaption>
+                </figure>
+              ))}
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── START YOUR WAY ── */}
+      <section id="embed" className="border-t border-white/10 px-5 py-20 sm:px-6 sm:py-28">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-10 text-center">
+            <Heading>Start with the page you have, or build one here.</Heading>
+          </div>
+
+          <div role="tablist" aria-label="Choose how you start" className="mx-auto mb-14 grid max-w-sm grid-cols-2 rounded-full border border-white/10 bg-white/[0.04] p-1">
+            {([
+              { id: 'embed', label: 'Have a landing page' },
+              { id: 'builder', label: 'Starting fresh' },
+            ] as const).map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={`rounded-full px-3 py-2.5 text-sm font-medium transition-colors ${
+                  tab === t.id ? 'kh-o-bg text-black' : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {tab === 'embed' ? (
+            <div role="tabpanel" className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
+              <div>
+                <h3 className={`${display.className} text-2xl font-semibold sm:text-3xl`}>Keep your page. Swap in our checkout.</h3>
+                <p className="mb-8 mt-3 leading-relaxed text-zinc-400">
+                  Your design and your domain stay exactly as they are. Only the enrollment button changes.
+                </p>
+                <NumberedSteps items={embedSteps} />
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                {embedShowcaseImages.map((img, i) => (
+                  <Screenshot key={i} src={img.src} alt={img.alt} />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div role="tabpanel" className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
+              <div>
+                <h3 className={`${display.className} text-2xl font-semibold sm:text-3xl`}>Pick sections. Add content. Publish.</h3>
+                <p className="mb-8 mt-3 leading-relaxed text-zinc-400">
+                  No design tool and no long settings menu. Your page is live on a Kurso link right away.
+                </p>
+                <NumberedSteps items={builderSteps} />
+                <div className="mt-8 flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+                  <Globe className="kh-o-text mt-0.5 h-5 w-5 flex-shrink-0" />
+                  <p className="text-sm leading-relaxed text-zinc-400">
+                    No domain to buy or configure. Add your own later if you want one.
+                  </p>
+                </div>
+              </div>
+
+              <div className="relative mx-auto w-full max-w-md">
+                <div className="rounded-2xl border border-white/10 bg-zinc-950 p-5 shadow-[0_30px_100px_-40px_rgba(247,149,20,0.4)]">
+                  <div className="mb-4 flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+                    <span className="ml-2 text-xs text-zinc-500">Live preview</span>
+                  </div>
+                  <div className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.03]">
+                    <div className="kh-o-bg flex h-24 items-center justify-center">
+                      <span className="text-sm font-semibold text-black">Your Course Name</span>
+                    </div>
+                    <div className="flex flex-col gap-2 p-4">
+                      {['Course description', 'What students will learn', 'Testimonials', 'FAQs'].map((row) => (
+                        <div key={row} className="flex items-center gap-2.5 rounded-lg bg-white/[0.04] px-3 py-2">
+                          <Check className="kh-o-text h-3.5 w-3.5 flex-shrink-0" />
+                          <span className="text-xs text-zinc-200">{row}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div className="absolute -bottom-4 right-3 rounded-xl border border-white/10 bg-zinc-900/95 px-4 py-2.5 text-xs text-white shadow-xl backdrop-blur sm:-right-4">
+                  Updates as you type
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ── PRICING (light) ── */}
+      <section id="pricing" className="bg-[#f5f2ec] px-5 py-20 text-neutral-900 sm:px-6 sm:py-28">
+        <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-[1fr_1.05fr] lg:gap-20">
+          <div>
+            <div className="flex items-end gap-3">
+              <span className={`${display.className} text-8xl font-semibold leading-none tracking-tight sm:text-9xl`}>
+                {PAYE_BASE_RATE}%
+              </span>
+              <span className="pb-3 text-sm text-neutral-600 sm:pb-5 sm:text-base">of what you earn</span>
+            </div>
+            <h2 className={`${display.className} mt-8 text-3xl font-semibold leading-[1.1] tracking-tight sm:text-4xl`}>
+              Free to start. We only get paid when you do.
+            </h2>
+
+            <ul className="mt-8 flex flex-col gap-4">
+              {[
+                { t: '₹0 upfront', d: 'No monthly plan and no setup fee. Build and test everything for free.' },
+                { t: 'Billed on what you earned', d: 'One invoice a month, on what students paid you after coupons and refunds.' },
+                { t: 'Slow months are covered', d: 'Nothing to pay when there are no sales, and you can ask to waive the commission from your dashboard.' },
+              ].map((item) => (
+                <li key={item.t} className="flex gap-3">
+                  <span className="kh-o-bg mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full">
+                    <Check className="h-3 w-3 text-black" />
+                  </span>
+                  <p className="text-sm leading-relaxed text-neutral-600">
+                    <span className="font-semibold text-neutral-900">{item.t}.</span> {item.d}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="self-center">
+            <div className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.25)] sm:p-8">
+              {[
+                { l: `Courses and workshops, up to ${PAYE_STUDENT_THRESHOLD} paid students`, v: `${PAYE_BASE_RATE}%` },
+                { l: `Beyond ${PAYE_STUDENT_THRESHOLD} paid students`, v: `${PAYE_OVERFLOW_RATE}%` },
+                { l: 'Ebooks, in months you collect ₹500 or more', v: '4%' },
+                { l: 'Telegram and email delivery', v: 'Free' },
+              ].map((r, i, arr) => (
+                <div
+                  key={r.l}
+                  className={`flex items-baseline justify-between gap-6 py-4 ${i < arr.length - 1 ? 'border-b border-neutral-200' : ''}`}
+                >
+                  <span className="text-sm text-neutral-700 sm:text-base">{r.l}</span>
+                  <span className={`${display.className} text-2xl font-semibold`}>{r.v}</span>
+                </div>
+              ))}
+            </div>
+
+            <p className="mt-5 text-sm leading-relaxed text-neutral-600">
+              <span className="font-semibold text-neutral-900">WhatsApp messages are billed separately.</span>{' '}
+              Meta charges for each message and we pass that cost on at Meta&apos;s rate, with no markup.{' '}
+              <a
+                href="https://developers.facebook.com/docs/whatsapp/pricing"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2"
+              >
+                See Meta&apos;s pricing
+              </a>
+            </p>
+
+            <Link
+              href="/login"
+              className="group mt-7 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-neutral-900 px-8 py-4 text-base font-semibold text-white transition-opacity hover:opacity-90 sm:w-auto"
+            >
+              Get Started Free
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Link>
           </div>
         </div>
       </section>
 
       {/* ── FAQ ── */}
-      <section id="faq" className="py-24 px-6 border-t border-border">
-        <div className="max-w-3xl mx-auto">
-          <div className="text-center mb-14">
-            <h2 className="text-4xl md:text-5xl font-bold mb-4">
-              Questions <span className="gradient-text">creators ask</span>
-            </h2>
-            <p className="text-text-2 font-light">Still deciding? Here's what usually comes up.</p>
+      <section id="faq" className="px-5 py-20 sm:px-6 sm:py-28">
+        <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+          <div className="lg:sticky lg:top-28 lg:self-start">
+            <Heading>Questions creators ask</Heading>
+            <p className="mt-4 text-zinc-400">
+              Something else on your mind?{' '}
+              <Link href="/contact" className="kh-o-text underline underline-offset-4">Get in touch</Link>.
+            </p>
           </div>
-          <div className="flex flex-col gap-4">
+          <div className="border-t border-white/10">
             {faqs.map((f, i) => (
               <FAQItem
                 key={i}
@@ -812,23 +704,41 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* ── FINAL CTA ── */}
+      <section className="px-5 pb-20 sm:px-6 sm:pb-28">
+        <div className="kh-o-bg mx-auto max-w-6xl rounded-3xl px-6 py-14 text-center text-black sm:px-12 sm:py-20">
+          <h2 className={`${display.className} mx-auto max-w-2xl text-3xl font-semibold leading-[1.08] tracking-tight sm:text-5xl`}>
+            Put your course where your students already are.
+          </h2>
+          <p className="mx-auto mt-4 max-w-md text-base text-black/70 sm:text-lg">
+            Build and test it free. Pay only when you earn.
+          </p>
+          <Link
+            href={ctaHref}
+            className="group mt-8 inline-flex items-center justify-center gap-2 rounded-xl bg-black px-9 py-4 text-base font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            {ctaLabel}
+            <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+          </Link>
+        </div>
+      </section>
+
       {/* ── FOOTER ── */}
-      <footer className="border-t border-border py-12 px-6">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 violet-gradient rounded-lg flex items-center justify-center">
-              <GraduationCap className="w-3.5 h-3.5 text-white" />
-            </div>
-            <span className="font-semibold text-white">Kurso</span>
+      <footer className="border-t border-white/10 px-5 py-10 sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 md:flex-row">
+          <div className="flex items-center gap-4">
+            <Link href="/" aria-label="Kurso home" className="-my-6 block">
+              <Logo className="h-20 w-20" />
+            </Link>
+            <p className="text-sm text-zinc-500">© 2026 Kurso. Built for Indian creators.</p>
           </div>
-          <p className="text-text-3 text-sm">© 2026 Kurso. Built for Indian creators.</p>
-          <div className="flex gap-6">
-            <Link href="/feedback" className="text-text-3 text-sm hover:text-text-2 transition-colors">Feedback</Link>
-            <Link href="/privacy" className="text-text-3 text-sm hover:text-text-2 transition-colors">Privacy</Link>
-            <Link href="/terms" className="text-text-3 text-sm hover:text-text-2 transition-colors">Terms</Link>
-            <Link href="/refund-policy" className="text-text-3 text-sm hover:text-text-2 transition-colors">Refund Policy</Link>
-            <Link href="/contact" className="text-text-3 text-sm hover:text-text-2 transition-colors">Contact</Link>
-          </div>
+          <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2">
+            <Link href="/feedback" className="text-sm text-zinc-500 transition-colors hover:text-zinc-300">Feedback</Link>
+            <Link href="/privacy" className="text-sm text-zinc-500 transition-colors hover:text-zinc-300">Privacy</Link>
+            <Link href="/terms" className="text-sm text-zinc-500 transition-colors hover:text-zinc-300">Terms</Link>
+            <Link href="/refund-policy" className="text-sm text-zinc-500 transition-colors hover:text-zinc-300">Refund Policy</Link>
+            <Link href="/contact" className="text-sm text-zinc-500 transition-colors hover:text-zinc-300">Contact</Link>
+          </nav>
         </div>
       </footer>
     </div>
