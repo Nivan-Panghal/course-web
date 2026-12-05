@@ -126,11 +126,11 @@ function Heading({ children, className = '' }: { children: React.ReactNode; clas
   )
 }
 
-function Screenshot({ src, alt }: { src: string; alt: string }) {
+function Screenshot({ src, alt, naturalOnMobile = false }: { src: string; alt: string; naturalOnMobile?: boolean }) {
   return (
-    <div className="aspect-[4/3] overflow-hidden rounded-xl border border-white/10 bg-zinc-900 flex items-center justify-center">
+    <div className={`aspect-[4/3] overflow-hidden rounded-xl border border-white/10 bg-zinc-900 flex items-center justify-center ${naturalOnMobile ? 'max-md:aspect-auto max-md:border-0 max-md:bg-transparent' : ''}`}>
       {src ? (
-        <img src={src} alt={alt} loading="lazy" className="w-full h-full object-cover" />
+        <img src={src} alt={alt} loading="lazy" className={`w-full h-full object-cover ${naturalOnMobile ? 'max-md:h-auto max-md:object-contain' : ''}`} />
       ) : (
         <span className="text-zinc-500 text-xs px-3 text-center">{alt}</span>
       )}
@@ -506,10 +506,10 @@ export default function HomePage() {
 
           <div className="mt-20">
             <h3 className={`${display.className} mb-6 text-xl font-semibold sm:text-2xl`}>What your students see</h3>
-            <div className="kh-scroll -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-4">
               {studentView.map((img, i) => (
-                <figure key={i} className="min-w-[72%] flex-shrink-0 snap-center sm:min-w-[46%] md:min-w-0">
-                  <Screenshot src={img.src} alt={img.alt} />
+                <figure key={i}>
+                  <Screenshot src={img.src} alt={img.alt} naturalOnMobile />
                   <figcaption className="mt-2 text-sm text-zinc-500">{img.caption}</figcaption>
                 </figure>
               ))}
